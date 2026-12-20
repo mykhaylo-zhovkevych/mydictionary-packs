@@ -1,0 +1,114 @@
+# Builds every language pack from kaikki.org's Wiktionary extract and publishes them as a release.
+# The app downloads from the newest release (releases/latest/download/manifest.json), so a release
+# changes what every phone gets next. That's why this only runs when started by hand:
+#   Actions tab → "Build language packs" → Run workflow
+# It takes about 10-20 minutes: the builder streams the 3 GB extract once and writes all packs.
+name: Build language packs
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release name and data version, YYYY-MM-DD. Empty = the date of kaikki.org's file."
+        required: false
+        default: ""
+
+permissions:
+  contents: write # to create the release
+
+concurrency:
+  group: language-packs
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      INPUT_URL: https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # The version names the release and goes into every pack (PackInfo) and manifest.json.
+      - name: Choose the version
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          version="$REQUESTED"
+          if [ -z "$version" ]; then
+            modified=$(curl -sfI "$INPUT_URL" | grep -i '^last-modified:' | cut -d' ' -f2- | tr -d '\r')
+            version=$(date -u -d "$modified" +%Y-%m-%d)
+          fi
+          if ! [[ "$version" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+            echo "::error::'$version' is not a version: use YYYY-MM-DD."
+            exit 1
+          fi
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::Release $version exists already, so kaikki.org has no newer file. To build it again, delete that release first, or type another version."
+            exit 1
+          fi
+          echo "Version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build the packs
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: dotnet run -c Release --project builder -- --input "$INPUT_URL" --output packs --version "$VERSION"
+
+      # A broken release would reach every phone that downloads a language afterwards: check first.
+      - name: Check the packs
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, sys
+          manifest = json.load(open("packs/manifest.json"))
+          packs = manifest["packs"]
+          problems = []
+          if not any(p["code"] == "en" for p in packs):
+              problems.append("no English pack")
+          for p in packs:
+              path = os.path.join("packs", p["file"])
+              if not os.path.exists(path):
+                  problems.append(f"{p['file']} is missing")
+                  continue
+              data = open(path, "rb").read()
+              if len(data) != p["downloadBytes"] or hashlib.sha256(data).hexdigest() != p["sha256"].lower():
+                  problems.append(f"{p['file']}: size or checksum doesn't match manifest.json")
+              if p["words"] == 0:
+                  problems.append(f"{p['code']}: no words")
+          english = next((p for p in packs if p["code"] == "en"), None)
+          if english and english["words"] < 100_000:
+              problems.append(f"English has only {english['words']:,} words (about 750,000 expected)")
+          for problem in problems:
+              print(f"::error::{problem}")
+          sys.exit(1 if problems else 0)
+          PY
+
+      - name: Write the release notes
+        run: |
+          python3 - <<'PY'
+          import json
+          m = json.load(open("packs/manifest.json"))
+          mb = lambda b: f"{b / 1048576:.1f} MB"
+          rows = "\n".join(f"| {p['name']} ({p['code']}) | {p['words']:,} | {p['senses']:,} | {mb(p['downloadBytes'])} | {mb(p['installedBytes'])} |" for p in m["packs"])
+          total = sum(p["downloadBytes"] for p in m["packs"])
+          open("notes.md", "w").write(
+              f"Language packs built from the kaikki.org Wiktionary extract ({m['dataVersion']}), schema {m['schemaVersion']}.\n"
+              f"The app reads manifest.json and downloads the .db.gz files next to it. Text: Wiktionary, {m['license']}.\n\n"
+              f"| Language | Words | Definitions | Download | On the phone |\n|---|---:|---:|---:|---:|\n{rows}\n\n"
+              f"{len(m['packs'])} packs, {mb(total)} in all.\n")
+          PY
+          cat notes.md
+
+      - name: Publish the release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$VERSION" packs/manifest.json packs/*.db.gz \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Wiktionary $VERSION" --notes-file notes.md

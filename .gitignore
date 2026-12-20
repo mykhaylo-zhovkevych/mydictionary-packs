@@ -1,0 +1,4 @@
+# Build output: the packs go to a release, not into git
+packs/
+bin/
+obj/

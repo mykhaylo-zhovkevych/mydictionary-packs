@@ -11,41 +11,41 @@ https://github.com/mykhaylo-zhovkevych/mydictionary-packs/releases/latest/downlo
 and downloads the `*.db.gz` files next to it. A new release replaces every pack at once.
 This repository is public on purpose: release files of a private repository can't be downloaded without a login.
 
-The packs are built from the Wiktionary extract of [kaikki.org](https://kaikki.org/) (wiktextract) by
-`tools/LanguagePacks/PackBuilder` in the app's repository, which also describes how to build and publish them.
+## Publishing new packs
 
-## Current data (2026-10-01)
+**Actions** tab → **Build language packs** → **Run workflow** (`.github/workflows/release.yml`).
 
-| Language | Words | Download | On the phone |
-|---|---:|---:|---:|
-| Bulgarian (bg) | 21,251 | 3.6 MB | 9.1 MB |
-| Catalan (ca) | 31,582 | 3.5 MB | 7.7 MB |
-| Czech (cs) | 46,903 | 4.6 MB | 10.2 MB |
-| Danish (da) | 24,438 | 2.9 MB | 6.3 MB |
-| German (de) | 90,496 | 11.4 MB | 25.7 MB |
-| Greek (el) | 29,165 | 4.0 MB | 9.7 MB |
-| English (en) | 753,885 | 110.6 MB | 260.3 MB |
-| Spanish (es) | 107,868 | 11.6 MB | 25.9 MB |
-| Estonian (et) | 8,182 | 1.0 MB | 2.3 MB |
-| Finnish (fi) | 173,446 | 20.3 MB | 46.4 MB |
-| French (fr) | 93,018 | 10.5 MB | 23.7 MB |
-| Hungarian (hu) | 37,796 | 5.3 MB | 12.4 MB |
-| Italian (it) | 154,801 | 14.5 MB | 37.1 MB |
-| Japanese (ja) | 86,572 | 11.4 MB | 25.5 MB |
-| Lithuanian (lt) | 9,060 | 1.1 MB | 2.6 MB |
-| Latvian (lv) | 16,539 | 2.7 MB | 7.1 MB |
-| Norwegian Bokmål (nb) | 22,788 | 3.0 MB | 6.8 MB |
-| Dutch (nl) | 67,391 | 8.6 MB | 20.9 MB |
-| Polish (pl) | 90,384 | 11.7 MB | 28.2 MB |
-| Portuguese (pt) | 72,996 | 8.9 MB | 21.4 MB |
-| Romanian (ro) | 97,811 | 9.0 MB | 22.8 MB |
-| Russian (ru) | 57,366 | 8.1 MB | 19.9 MB |
-| Serbo-Croatian (sh) | 56,711 | 5.3 MB | 13.0 MB |
-| Slovak (sk) | 11,804 | 1.2 MB | 2.8 MB |
-| Slovene (sl) | 5,784 | 0.6 MB | 1.3 MB |
-| Swedish (sv) | 58,129 | 7.6 MB | 16.7 MB |
-| Ukrainian (uk) | 29,493 | 4.5 MB | 11.5 MB |
-| Chinese (zh) | 171,623 | 19.8 MB | 43.6 MB |
+It streams kaikki.org's Wiktionary extract (about 3 GB), builds every pack with `builder/`, checks them
+(every file present, checksums match, English has its ~750,000 words) and publishes a release named after the
+date of kaikki.org's file, e.g. `2026-10-30`, with a table of every language's size in its notes.
+Type a version in the form to name it yourself. If that release exists already, kaikki.org has nothing newer
+and the workflow stops. The workflow never runs by itself: every new release reaches the phones.
+
+kaikki.org publishes a new extract about once a month.
+
+## The builder
+
+`builder/` is a .NET 10 console app. To try a change to the rules locally:
+
+```bash
+cd builder
+dotnet run -c Release -- --languages de --max-lines 200000 --output ../packs
+```
+
+`builder/Shared/` holds copies of four files of the app (`src/MyDictionary.App/LanguagePacks` in the MyDictionary
+repository): the language list, the manifest, the pack schema and the search key. Change them in both
+repositories, or the app and the packs won't match. A new `PackSchema.Version` makes the app ignore older manifests.
+
+## Rules used by the builder
+
+| Your rule | What the builder does |
+|---|---|
+| Only supported languages | Builds only the codes in `builder/Shared/SupportedLanguages.cs`. The app also hides anything else the server lists. |
+| Etymology | Uses Wiktionary's own number ("Etymology 1/2"), missing = 1, plus the first paragraph of the etymology text. It does **not** add 1 per part of speech: in "test", Noun and Verb are both Etymology 1. |
+| Indexed definitions | Definitions that survive the filter are numbered 1, 2, 3… inside each entry. |
+| Skip "indexed terminology" | Definitions that only point to another word ("plural of watch", "alternative spelling of color") are dropped, then entries and words with nothing left. To change this, edit `IsReferenceOnly` in `builder/PackRules.cs`. |
+| Examples | Short usage examples only (max 3 per definition, max 250 characters), with their English translation; long book quotations are dropped. |
+| Not words | Romanizations (pinyin, romaji), redirects, and entries without any letter ("!", "42"). |
 
 ## License
 
