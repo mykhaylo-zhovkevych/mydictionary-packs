@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What the builder and the app must agree on: the language list, manifest.json, the pack schema and the
+       search key. The builder (builder/) uses it to write the packs; the MyDictionary app references this project
+       through a git submodule and uses it to download and read them. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- The app is trimmed on Android: warn here if something here would break that. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+</Project>

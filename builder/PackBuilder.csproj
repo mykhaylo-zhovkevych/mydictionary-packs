@@ -14,7 +14,9 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
   </ItemGroup>
 
-  <!-- Shared/: copies of the app's files (MyDictionary: src/MyDictionary.App/LanguagePacks), so the packs have
-       the schema, language list and search keys the app expects. Change them in both repositories. -->
+  <!-- The language list, manifest, schema and search key, shared with the app. -->
+  <ItemGroup>
+    <ProjectReference Include="..\contracts\MyDictionary.LanguagePacks.Contracts.csproj" />
+  </ItemGroup>
 
 </Project>

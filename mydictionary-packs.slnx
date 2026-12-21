@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="builder/PackBuilder.csproj" />
+  <Project Path="contracts/MyDictionary.LanguagePacks.Contracts.csproj" />
+</Solution>

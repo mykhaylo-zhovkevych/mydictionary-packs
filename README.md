@@ -23,24 +23,32 @@ and the workflow stops. The workflow never runs by itself: every new release rea
 
 kaikki.org publishes a new extract about once a month.
 
-## The builder
+## The projects
 
-`builder/` is a .NET 10 console app. To try a change to the rules locally:
+Open `mydictionary-packs.slnx` in Rider or Visual Studio.
+
+| Project | What it is |
+|---|---|
+| `contracts/` (MyDictionary.LanguagePacks.Contracts) | Class library with what the builder and the app must agree on: the language list (`SupportedLanguages`), `manifest.json` (`PackManifest`), the tables of a pack (`PackSchema`) and the search key (`SearchKey`). |
+| `builder/` (PackBuilder) | .NET 10 console app that writes the packs. References `contracts/`. |
+
+The MyDictionary app has this repository as a git submodule (`external/mydictionary-packs`) and references
+`contracts/` from there, so both use the same files. After changing `contracts/`, push here, then move the
+submodule in MyDictionary to the new commit (see its `tools/LanguagePacks/README.md`).
+A new `PackSchema.Version` makes the app ignore older manifests.
+
+To try a change to the builder's rules locally:
 
 ```bash
 cd builder
 dotnet run -c Release -- --languages de --max-lines 200000 --output ../packs
 ```
 
-`builder/Shared/` holds copies of four files of the app (`src/MyDictionary.App/LanguagePacks` in the MyDictionary
-repository): the language list, the manifest, the pack schema and the search key. Change them in both
-repositories, or the app and the packs won't match. A new `PackSchema.Version` makes the app ignore older manifests.
-
 ## Rules used by the builder
 
 | Your rule | What the builder does |
 |---|---|
-| Only supported languages | Builds only the codes in `builder/Shared/SupportedLanguages.cs`. The app also hides anything else the server lists. |
+| Only supported languages | Builds only the codes in `contracts/SupportedLanguages.cs`. The app also hides anything else the server lists. |
 | Etymology | Uses Wiktionary's own number ("Etymology 1/2"), missing = 1, plus the first paragraph of the etymology text. It does **not** add 1 per part of speech: in "test", Noun and Verb are both Etymology 1. |
 | Indexed definitions | Definitions that survive the filter are numbered 1, 2, 3… inside each entry. |
 | Skip "indexed terminology" | Definitions that only point to another word ("plural of watch", "alternative spelling of color") are dropped, then entries and words with nothing left. To change this, edit `IsReferenceOnly` in `builder/PackRules.cs`. |
